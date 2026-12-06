@@ -1,13 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { REACTION_MAP } from '../data/reactions';
 import { SUBSTANCES } from '../data/substances';
-import { difficultyLabel, prettyFormula } from '../lib/chem';
+import { difficultyLabel, prettyFormula, reactionConditionText } from '../lib/chem';
+import { getExperimentProfile } from '../lib/experiment';
 import { cn } from '../lib/cn';
 import { useGameStore } from '../store/gameStore';
-import type { Reaction } from '../types';
+import type { ExperimentProfile, FlamePalette, Reaction } from '../types';
 import { EquationView } from './Formula';
-
-type Vessel = 'beaker' | 'dish' | 'cell';
+import { drawBurner, drawSpecialApparatus } from './stage/apparatus';
+import {
+  clamp01,
+  easeOutCubic,
+  lerp,
+  mixHex,
+  rgba,
+  roundedRect,
+  smoothstep,
+} from './stage/canvasUtils';
 
 interface SceneToken {
   formula: string;
@@ -52,7 +61,7 @@ interface SmokeSeed {
 }
 
 interface Scene {
-  vessel: Vessel;
+  profile: ExperimentProfile;
   center: { x: number; y: number };
   reactants: SceneToken[];
   products: SceneToken[];
@@ -61,14 +70,6 @@ interface Scene {
   precip: PrecipSeed[];
   smoke: SmokeSeed[];
 }
-
-const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const smoothstep = (a: number, b: number, x: number) => {
-  const t = clamp01((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-const easeOutCubic = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
 
 function hashString(text: string): number {
   let hash = 2166136261;
@@ -90,60 +91,33 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function hexToRgb(hex: string): [number, number, number] {
-  const clean = hex.replace('#', '');
-  const value =
-    clean.length === 3
-      ? clean
-          .split('')
-          .map((char) => char + char)
-          .join('')
-      : clean;
-  const int = parseInt(value, 16);
-  return [(int >> 16) & 255, (int >> 8) & 255, int & 255];
-}
-
-function rgba(hex: string, alpha: number): string {
-  const [r, g, b] = hexToRgb(hex);
-  return `rgba(${r},${g},${b},${alpha})`;
-}
-
-function mixHex(from: string, to: string, t: number): string {
-  const [r1, g1, b1] = hexToRgb(from);
-  const [r2, g2, b2] = hexToRgb(to);
-  const r = Math.round(lerp(r1, r2, clamp01(t)));
-  const g = Math.round(lerp(g1, g2, clamp01(t)));
-  const b = Math.round(lerp(b1, b2, clamp01(t)));
-  return `#${[r, g, b]
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('')}`;
-}
-
-function getVessel(reaction: Reaction): Vessel {
-  if (reaction.effects.includes('electric')) return 'cell';
-  if (
-    reaction.effects.includes('flame') ||
-    reaction.effects.includes('spark') ||
-    reaction.effects.includes('light') ||
-    (reaction.effects.includes('smoke') &&
-      !reaction.effects.includes('bubbles') &&
-      !reaction.effects.includes('precipitate'))
-  ) {
-    return 'dish';
-  }
-  return 'beaker';
-}
-
 function expandFormula(formula: string, coefficient: number, max: number): string[] {
   return Array.from({ length: Math.min(Math.max(coefficient, 1), max) }, () => formula);
 }
 
 function buildScene(reaction: Reaction): Scene {
   const rand = mulberry32(hashString(reaction.id));
-  const vessel = getVessel(reaction);
+  const profile = getExperimentProfile(reaction);
+  const sceneKind = profile.scene;
   const center = {
-    x: 0.5,
-    y: vessel === 'dish' ? 0.68 : vessel === 'cell' ? 0.58 : 0.6,
+    x:
+      sceneKind === 'gasGenerator'
+        ? 0.36
+        : sceneKind === 'gasIntoLiquid'
+          ? 0.65
+          : sceneKind === 'solidHeat'
+            ? 0.43
+            : 0.5,
+    y:
+      sceneKind === 'combustion'
+        ? 0.6
+        : sceneKind === 'gasGenerator'
+          ? 0.55
+          : sceneKind === 'waterBath'
+            ? 0.46
+            : sceneKind === 'solidHeat'
+              ? 0.5
+              : 0.58,
   };
 
   const reactantLabels = reaction.reactants.flatMap((species) =>
@@ -156,13 +130,19 @@ function buildScene(reaction: Reaction): Scene {
   const reactants: SceneToken[] = reactantLabels.slice(0, 9).map((formula, index, list) => {
     const count = list.length;
     const angle = (index / Math.max(count, 1)) * Math.PI * 2 + rand() * 0.5;
-    const radiusX = vessel === 'dish' ? 0.2 : 0.17;
-    const radiusY = vessel === 'dish' ? 0.055 : 0.12;
+    const compact = sceneKind === 'solidHeat' || sceneKind === 'gasOverSolid';
+    const radiusX = compact ? 0.15 : sceneKind === 'combustion' ? 0.18 : 0.16;
+    const radiusY = compact ? 0.045 : sceneKind === 'combustion' ? 0.08 : 0.11;
+    const isGasInput = sceneKind === 'gasIntoLiquid' && SUBSTANCES[formula]?.state === 'g';
     return {
       formula,
       color: SUBSTANCES[formula]?.color ?? '#8b999e',
-      x: center.x + Math.cos(angle) * radiusX * (0.65 + rand() * 0.5),
-      y: center.y + Math.sin(angle) * radiusY * (0.65 + rand() * 0.5),
+      x: isGasInput
+        ? 0.18 + rand() * 0.035
+        : center.x + Math.cos(angle) * radiusX * (0.65 + rand() * 0.5),
+      y: isGasInput
+        ? 0.34 + rand() * 0.12
+        : center.y + Math.sin(angle) * radiusY * (0.65 + rand() * 0.5),
       tx: center.x + Math.cos(angle) * 0.016,
       ty: center.y + Math.sin(angle) * 0.012,
       phase: rand() * Math.PI * 2,
@@ -170,16 +150,40 @@ function buildScene(reaction: Reaction): Scene {
     };
   });
 
-  const products: SceneToken[] = productLabels.slice(0, 9).map((formula, index, list) => {
+  const visibleProducts = productLabels.filter(
+    (formula) => !(profile.deposit === 'mirror' && formula === 'Ag'),
+  );
+  const products: SceneToken[] = visibleProducts.slice(0, 9).map((formula, index, list) => {
     const count = list.length;
     const angle = (index / Math.max(count, 1)) * Math.PI * 2 + 0.6;
-    const radiusX = 0.24;
-    const radiusY = vessel === 'dish' ? 0.13 : 0.15;
+    const state = SUBSTANCES[formula]?.state;
+    const directedGas =
+      state === 'g' &&
+      (sceneKind === 'gasGenerator' ||
+        sceneKind === 'solidHeat' ||
+        sceneKind === 'gasOverSolid');
+    const escapingGas = state === 'g' && sceneKind === 'gasIntoLiquid';
+    const sinkingSolid =
+      state === 's' &&
+      reaction.effects.includes('precipitate') &&
+      (sceneKind === 'solution' || sceneKind === 'gasIntoLiquid');
     return {
       formula,
       color: SUBSTANCES[formula]?.color ?? '#8b999e',
-      x: center.x + Math.cos(angle) * radiusX,
-      y: center.y + Math.sin(angle) * radiusY - (vessel === 'dish' ? 0.06 : 0),
+      x: directedGas
+        ? 0.78 + rand() * 0.09
+        : escapingGas
+          ? center.x + (rand() - 0.5) * 0.18
+          : sinkingSolid
+            ? center.x + (rand() - 0.5) * 0.2
+            : center.x + Math.cos(angle) * (sceneKind === 'combustion' ? 0.19 : 0.22),
+      y: directedGas
+        ? 0.27 + rand() * 0.18
+        : escapingGas
+          ? 0.22 + rand() * 0.12
+          : sinkingSolid
+            ? 0.72 + rand() * 0.06
+            : center.y + Math.sin(angle) * 0.13 - (sceneKind === 'combustion' ? 0.05 : 0),
       tx: 0,
       ty: 0,
       phase: rand() * Math.PI * 2,
@@ -188,7 +192,7 @@ function buildScene(reaction: Reaction): Scene {
   });
 
   const bubbles: BubbleSeed[] = Array.from({ length: 26 }, () => {
-    const electrode = vessel === 'cell' && rand() > 0.5;
+    const electrode = sceneKind === 'electrolysis' && rand() > 0.5;
     return {
       x: electrode ? (rand() > 0.5 ? 0.385 : 0.615) + (rand() - 0.5) * 0.05 : 0.28 + rand() * 0.44,
       r: 1.6 + rand() * 3.4,
@@ -221,29 +225,7 @@ function buildScene(reaction: Reaction): Scene {
     phase: rand() * Math.PI * 2,
   }));
 
-  return { vessel, center, reactants, products, bubbles, sparks, precip, smoke };
-}
-
-function roundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-) {
-  const r = Math.min(radius, width / 2, height / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + width - r, y);
-  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
-  ctx.lineTo(x + width, y + height - r);
-  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-  ctx.lineTo(x + r, y + height);
-  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
+  return { profile, center, reactants, products, bubbles, sparks, precip, smoke };
 }
 
 function drawBeakerBase(
@@ -261,7 +243,7 @@ function drawBeakerBase(
   const right = cx + bw / 2;
   const top = h * 0.17;
   const bottom = h * 0.87;
-  const liquidTop = h * (scene?.vessel === 'cell' ? 0.36 : 0.47);
+  const liquidTop = h * (scene?.profile.scene === 'electrolysis' ? 0.36 : 0.47);
   const liquidColor = reaction
     ? mixHex(
         reaction.palette.start,
@@ -309,7 +291,8 @@ function drawBeakerBase(
 
   // 气泡
   if (scene) {
-    for (const bubble of scene.bubbles) {
+    if (reaction?.effects.includes('bubbles') || scene.profile.scene === 'electrolysis') {
+      for (const bubble of scene.bubbles) {
       const local = t - 0.34 - bubble.delay * 0.2;
       if (local <= 0) continue;
       const travel = (local * bubble.speed * 3 + 0.05) % 1;
@@ -323,6 +306,7 @@ function drawBeakerBase(
       ctx.strokeStyle = rgba('#ffffff', 0.55 * alpha);
       ctx.lineWidth = 1;
       ctx.stroke();
+      }
     }
 
     // 沉淀颗粒
@@ -393,7 +377,7 @@ function drawBeakerBase(
   ctx.restore();
 
   // 电解电极
-  if (scene?.vessel === 'cell' && reaction) {
+  if (scene?.profile.scene === 'electrolysis' && reaction) {
     const electrodeTop = h * 0.2;
     const electrodeBottom = h * 0.64;
     for (const offset of [-0.2, 0.2]) {
@@ -437,72 +421,6 @@ function drawBeakerBase(
     ctx.stroke();
     ctx.restore();
   }
-}
-
-function drawDishBase(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  reaction: Reaction | null,
-  now: number,
-) {
-  const cx = w * 0.5;
-  const dishY = h * 0.78;
-  const dw = Math.min(w * 0.4, h * 0.62);
-
-  // 桌面
-  ctx.save();
-  ctx.strokeStyle = 'rgba(31,35,32,0.1)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(w * 0.12, dishY + 26);
-  ctx.lineTo(w * 0.88, dishY + 26);
-  ctx.stroke();
-
-  ctx.fillStyle = 'rgba(31,35,32,0.05)';
-  ctx.beginPath();
-  ctx.ellipse(cx, dishY + 28, dw * 0.48, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 反应皿
-  ctx.beginPath();
-  ctx.moveTo(cx - dw / 2, dishY);
-  ctx.quadraticCurveTo(cx, dishY + 30, cx + dw / 2, dishY);
-  ctx.lineTo(cx + dw / 2 - 4, dishY - 4);
-  ctx.quadraticCurveTo(cx, dishY + 22, cx - dw / 2 + 4, dishY - 4);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(255,255,255,0.72)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(31,35,32,0.26)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.ellipse(cx, dishY - 2, dw / 2, 6, 0, 0, Math.PI * 2);
-  ctx.fillStyle = reaction ? rgba(reaction.palette.end, 0.6) : 'rgba(239,236,228,0.9)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(31,35,32,0.2)';
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-
-  // 热浪
-  if (reaction) {
-    ctx.strokeStyle = 'rgba(180,83,59,0.12)';
-    ctx.lineWidth = 1.2;
-    for (let i = 0; i < 3; i += 1) {
-      const offset = (now / 700 + i * 0.8) % 1;
-      ctx.beginPath();
-      ctx.moveTo(cx - 26 + i * 26, dishY - 6);
-      ctx.quadraticCurveTo(
-        cx - 34 + i * 26 + Math.sin(now / 400 + i) * 4,
-        dishY - 22 - offset * 14,
-        cx - 26 + i * 26,
-        dishY - 38 - offset * 20,
-      );
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
 }
 
 function drawToken(
@@ -551,21 +469,24 @@ function drawFlame(
   t: number,
   now: number,
   accent: string,
+  baseY: number,
+  flame?: FlamePalette,
 ) {
   const p = smoothstep(0.36, 0.56, t) * (1 - smoothstep(0.9, 1, t) * 0.45);
   if (p <= 0.01) return;
   const cx = w * 0.5;
-  const baseY = h * 0.76;
+  const colors = flame ?? { outer: accent, middle: '#ffd66e', core: '#fff8e5' };
+  const layers = [colors.outer, colors.middle, colors.core];
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalCompositeOperation = 'source-over';
   for (let i = 0; i < 3; i += 1) {
     const flicker = 1 + Math.sin(now / 110 + i * 1.7) * 0.07;
     const height = h * (0.16 + i * 0.035) * p * flicker;
     const width = w * (0.075 - i * 0.012) * (0.8 + p * 0.3);
     const gradient = ctx.createLinearGradient(0, baseY - height, 0, baseY);
-    gradient.addColorStop(0, rgba(i === 1 ? '#fff4cf' : accent, i === 1 ? 0.18 : 0.08));
-    gradient.addColorStop(0.55, rgba(i === 1 ? '#ffd66e' : accent, 0.34));
-    gradient.addColorStop(1, rgba(i === 1 ? '#fff8e5' : accent, 0.55));
+    gradient.addColorStop(0, rgba(colors.core, 0.10));
+    gradient.addColorStop(0.55, rgba(layers[i], 0.48));
+    gradient.addColorStop(1, rgba(i === 2 ? colors.core : layers[i], 0.66));
     ctx.fillStyle = gradient;
     ctx.beginPath();
     ctx.moveTo(cx - width, baseY);
@@ -770,9 +691,19 @@ function drawScene(
     return;
   }
 
-  if (scene.vessel === 'dish') {
-    drawDishBase(ctx, w, h, reaction, now);
-  } else {
+  const special = drawSpecialApparatus(
+    ctx,
+    w,
+    h,
+    reaction,
+    scene.profile,
+    t,
+    now,
+  );
+  if (!special) {
+    if (scene.profile.scene === 'solution' && scene.profile.heat !== 'none') {
+      drawBurner(ctx, w * 0.5, h * 0.90, t, now, scene.profile.heat);
+    }
     drawBeakerBase(ctx, w, h, reaction, t, scene, now);
   }
 
@@ -801,11 +732,12 @@ function drawScene(
     drawToken(ctx, w, token, x, y, local);
   }
 
-  if (reaction.effects.includes('glow')) {
+  if (reaction.effects.includes('glow') && scene.profile.scene !== 'waterBath') {
     drawGlow(ctx, w, h, t, scene, reaction.palette.accent, now);
   }
   if (reaction.effects.includes('flame')) {
-    drawFlame(ctx, w, h, t, now, reaction.palette.accent);
+    const baseY = h * (scene.profile.scene === 'combustion' ? 0.64 : 0.60);
+    drawFlame(ctx, w, h, t, now, reaction.palette.accent, baseY, scene.profile.flame);
   }
   if (reaction.effects.includes('spark')) {
     drawSparks(ctx, w, h, t, scene, reaction.palette.accent);
@@ -813,7 +745,7 @@ function drawScene(
   if (reaction.effects.includes('light')) {
     drawLight(ctx, w, h, t, scene, now);
   }
-  if (reaction.effects.includes('electric')) {
+  if (reaction.effects.includes('electric') && scene.profile.scene === 'electrolysis') {
     drawElectric(ctx, w, h, t, now, true);
   }
 }
@@ -888,17 +820,13 @@ export default function ReactionStage() {
     };
   }, [reaction, scene, stageRun, speed]);
 
-  const phase = !reaction
+  const steps = scene?.profile.steps ?? [];
+  const stepIndex = Math.min(Math.floor(progress * steps.length), Math.max(steps.length - 1, 0));
+  const currentStep = !reaction
     ? ''
-    : progress < 0.22
-      ? '准备'
-      : progress < 0.36
-        ? '混合'
-        : progress < 0.52
-          ? '反应'
-          : progress < 0.95
-            ? '生成'
-            : '完成';
+    : progress >= 1
+      ? '实验完成，可重播观察关键操作'
+      : steps[stepIndex] ?? '观察实验现象';
 
   return (
     <section className="card overflow-hidden">
@@ -956,23 +884,41 @@ export default function ReactionStage() {
             </div>
           </div>
         ) : (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3">
-            <div className="rounded-xl border border-white/70 bg-white/80 px-3 py-2">
-              <div className="flex items-center justify-between text-[9px] font-medium text-muted">
-                <span className="flex items-center gap-1.5">
-                  <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-flame-500" />
-                  {phase === '完成' ? '反应完成' : `实时反应 · ${phase}`}
-                </span>
-                <span className="tabular-nums">{Math.round(progress * 100)}%</span>
-              </div>
-              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-ink/10">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-flame-400 to-teal-500 transition-[width] duration-150"
-                  style={{ width: `${progress * 100}%` }}
-                />
+          <>
+            <div className="pointer-events-none absolute left-3 top-3 max-w-[72%] rounded-xl border border-white/70 bg-white/80 px-3 py-2">
+              <div className="text-[10px] font-semibold text-ink">{scene?.profile.title}</div>
+              <div className="mt-0.5 text-[9px] text-muted">
+                {reactionConditionText(reaction)}
               </div>
             </div>
-          </div>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3">
+              <div className="rounded-xl border border-white/70 bg-white/80 px-3 py-2">
+                <div className="flex items-center justify-between gap-3 text-[9px] font-medium text-muted">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="pulse-dot h-1.5 w-1.5 shrink-0 rounded-full bg-flame-500" />
+                    <span className="truncate">{currentStep}</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums">{Math.round(progress * 100)}%</span>
+                </div>
+                <div className="mt-1.5 flex items-center gap-1.5">
+                  {steps.map((step, index) => (
+                    <span
+                      key={step}
+                      className={cn(
+                        'h-1 flex-1 rounded-full transition-colors',
+                        progress >= 1 || index < stepIndex
+                          ? 'bg-teal-500'
+                          : index === stepIndex
+                            ? 'bg-flame-400'
+                            : 'bg-ink/10',
+                      )}
+                      title={step}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </>
         )}
       </div>
 
@@ -980,6 +926,11 @@ export default function ReactionStage() {
         <div className="space-y-2.5 border-t border-line px-4 py-4">
           <EquationView reaction={reaction} size="sm" showConditions className="justify-start" />
           <p className="text-[11px] leading-relaxed text-muted">{reaction.phenomena}</p>
+          {scene?.profile.operationNote ? (
+            <p className="rounded-xl border border-flame-100 bg-flame-50/50 px-3 py-2 text-[10px] leading-relaxed text-flame-900/75">
+              操作提醒：{scene.profile.operationNote}
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-1.5">
             <span className="tag">{reaction.type}</span>
             <span className="tag">{reaction.energy}</span>
@@ -989,7 +940,7 @@ export default function ReactionStage() {
         </div>
       ) : (
         <div className="flex items-center justify-between border-t border-line px-4 py-3 text-[10px] text-muted">
-          <span>支持燃烧、分解、置换、复分解与电解</span>
+          <span>支持溶液混合、固体加热、气体制取、水浴与电解</span>
           <span className="font-equation">H₂O → H₂ + O₂</span>
         </div>
       )}

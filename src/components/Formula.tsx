@@ -67,7 +67,7 @@ export function EquationView({
       )}
     >
       {reaction.reactants.map((species, index) => (
-        <span key={`r-${species.formula}`} className="inline-flex items-center">
+        <span key={`r-${species.formula}-${index}`} className="inline-flex items-center">
           {index > 0 ? <span className="mx-1.5 text-muted">+</span> : null}
           <SpeciesToken species={species} />
         </span>
@@ -92,7 +92,7 @@ export function EquationView({
       </span>
 
       {reaction.products.map((species, index) => (
-        <span key={`p-${species.formula}`} className="inline-flex items-center">
+        <span key={`p-${species.formula}-${index}`} className="inline-flex items-center">
           {index > 0 ? <span className="mx-1.5 text-muted">+</span> : null}
           <SpeciesToken species={species} />
         </span>

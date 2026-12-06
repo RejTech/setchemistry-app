@@ -33,6 +33,39 @@ export type EffectKind =
   | 'electric'
   | 'glow';
 
+export type ExperimentSceneKind =
+  | 'solution'
+  | 'solidHeat'
+  | 'gasGenerator'
+  | 'gasIntoLiquid'
+  | 'gasReaction'
+  | 'combustion'
+  | 'electrolysis'
+  | 'waterBath'
+  | 'photoReaction'
+  | 'gasOverSolid';
+
+export type ExperimentHeat = 'none' | 'burner' | 'highTemp' | 'waterBath';
+
+export interface FlamePalette {
+  outer: string;
+  middle: string;
+  core: string;
+}
+
+export interface ExperimentProfile {
+  scene: ExperimentSceneKind;
+  title: string;
+  heat: ExperimentHeat;
+  steps: string[];
+  collectGas?: boolean;
+  tilted?: boolean;
+  thermometer?: boolean;
+  deposit?: 'mirror';
+  flame?: FlamePalette;
+  operationNote?: string;
+}
+
 export interface Substance {
   formula: string;
   name: string;
