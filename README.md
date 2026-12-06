@@ -100,9 +100,9 @@ npm run preview
 
 主要验证平台为 Windows 10 / 11；浏览器预览模式也可在任意现代浏览器中运行。
 
-GitHub Actions 工作流 `.github/workflows/build-win.yml` 会在推送到 `main`、推送 `v*` 标签或手动触发时，并行构建 **Windows x86（ia32）** 和 **Windows ARM64** 的 NSIS 安装包。构建完成后可在对应工作流运行页面的 Artifacts 中下载 EXE；安装包默认不签名。
+GitHub Actions 工作流 `.github/workflows/build-win.yml` 会在推送到 `main`、推送 `v*` 标签或手动触发时，并行构建 **Windows x86（ia32）** 和 **Windows ARM64** 的 NSIS 安装包。每种架构包含离线版与在线版，共四个安装包；在线版直接加载 `https://setchemistry.netlify.app/`，需要网络连接。构建完成后可在对应工作流运行页面的 Artifacts 中下载 EXE；安装包默认不签名。
 
-两个安装包也会自动发布到 GitHub Releases：`v*` 标签构建进入对应版本 Release，`main` 和手动构建更新 `latest` 预发布。文件名包含 `ia32` 或 `arm64`，不会相互覆盖。
+四个安装包也会自动发布到 GitHub Releases：`v*` 标签构建进入对应版本 Release，`main` 和手动构建更新 `latest` 预发布。文件名包含 `online`（在线版）以及 `ia32` 或 `arm64`，不会相互覆盖；不含 `online` 的文件为离线版。
 
 ## 目录结构
 

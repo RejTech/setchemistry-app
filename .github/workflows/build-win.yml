@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Windows ${{ matrix.label }}
+    name: Windows ${{ matrix.label }} ${{ matrix.edition }}
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -21,8 +21,16 @@ jobs:
         include:
           - arch: ia32
             label: x86
+            edition: offline
           - arch: arm64
             label: ARM64
+            edition: offline
+          - arch: ia32
+            label: x86
+            edition: online
+          - arch: arm64
+            label: ARM64
+            edition: online
 
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -43,13 +51,18 @@ jobs:
       - name: Build web assets
         run: npm run build
 
-      - name: Build NSIS installer
+      - name: Build offline NSIS installer
+        if: matrix.edition == 'offline'
         run: npx electron-builder --win nsis --${{ matrix.arch }} --publish never
+
+      - name: Build online NSIS installer
+        if: matrix.edition == 'online'
+        run: npx electron-builder --win nsis --${{ matrix.arch }} --publish never '-c.extraMetadata.main=electron/main-online.cjs' '-c.artifactName=${productName}-${version}-Setup-online-${arch}.${ext}'
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: reaction-lab-windows-${{ matrix.label }}
+          name: reaction-lab-windows-${{ matrix.label }}-${{ matrix.edition }}
           path: release/*.exe
           if-no-files-found: error
 
@@ -73,7 +86,10 @@ jobs:
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
           name: ${{ github.ref_type == 'tag' && format('{0} Windows Installers', github.ref_name) || 'Latest Windows Build' }}
-          body: ${{ github.ref_type == 'tag' && format('Windows x86 and ARM64 installers for {0}.', github.ref_name) || format('Automated Windows installers built from commit {0}.', github.sha) }}
+          body: |
+            离线版（Offline）：内置应用页面，安装后可离线运行。
+            在线版（Online）：加载 https://setchemistry.netlify.app/，需要网络连接。
+            构建提交：${{ github.sha }}
           prerelease: ${{ github.ref_type != 'tag' }}
           make_latest: ${{ github.ref_type == 'tag' }}
           files: release-assets/*.exe

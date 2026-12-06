@@ -2,6 +2,8 @@ const { app, BrowserWindow, shell } = require('electron');
 const path = require('path');
 
 const isDev = Boolean(process.env.VITE_DEV_SERVER_URL);
+const isOnline = process.env.SETCHEMISTRY_ONLINE === '1';
+const ONLINE_URL = 'https://setchemistry.netlify.app/';
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -10,7 +12,7 @@ function createWindow() {
     minWidth: 1080,
     minHeight: 720,
     backgroundColor: '#fbfaf7',
-    title: '反应实验室 · Reaction Lab',
+    title: isOnline ? '反应实验室 · 在线版' : '反应实验室 · Reaction Lab',
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -28,7 +30,9 @@ function createWindow() {
     return { action: 'deny' };
   });
 
-  if (isDev) {
+  if (isOnline) {
+    win.loadURL(ONLINE_URL);
+  } else if (isDev) {
     win.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else {
     win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
