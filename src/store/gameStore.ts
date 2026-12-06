@@ -17,9 +17,6 @@ export const MODE_INTROS: Record<GameMode, string> = {
 
 interface GameStore {
   mode: GameMode;
-  score: number;
-  streak: number;
-  bestStreak: number;
   mastered: string[];
   attempts: Record<string, number>;
   activeReactionId: string | null;
@@ -28,41 +25,38 @@ interface GameStore {
   setMode: (mode: GameMode) => void;
   revealReaction: (reaction: Reaction | null) => void;
   replay: () => void;
-  award: (reactionId: string, points: number) => void;
-  penalize: (reactionId: string, points: number) => void;
+  recordSuccess: (reactionId: string) => void;
+  recordAttempt: (reactionId: string) => void;
   pushCoach: (text: string, tone?: CoachMessage['tone']) => void;
   pushUser: (text: string) => void;
-  resetProgress: () => void;
 }
 
 export const useGameStore = create<GameStore>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       mode: 'detective',
-      score: 0,
-      streak: 0,
-      bestStreak: 0,
       mastered: [],
       attempts: {},
       activeReactionId: null,
       stageRun: 0,
       messages: [],
 
-      setMode: (mode) => {
-        if (get().mode === mode) return;
-        set((state) => ({
-          mode,
-          messages: [
-            ...state.messages,
-            {
-              id: nextId(),
-              role: 'coach' as const,
-              tone: 'neutral' as const,
-              text: MODE_INTROS[mode],
-            },
-          ].slice(-40),
-        }));
-      },
+      setMode: (mode) =>
+        set((state) => {
+          if (state.mode === mode) return state;
+          return {
+            mode,
+            messages: [
+              ...state.messages,
+              {
+                id: nextId(),
+                role: 'coach' as const,
+                tone: 'neutral' as const,
+                text: MODE_INTROS[mode],
+              },
+            ].slice(-40),
+          };
+        }),
 
       revealReaction: (reaction) =>
         set((state) => ({
@@ -72,27 +66,19 @@ export const useGameStore = create<GameStore>()(
 
       replay: () => set((state) => ({ stageRun: state.stageRun + 1 })),
 
-      award: (reactionId, points) =>
-        set((state) => {
-          const streak = state.streak + 1;
-          return {
-            score: state.score + points,
-            streak,
-            bestStreak: Math.max(state.bestStreak, streak),
-            mastered: state.mastered.includes(reactionId)
-              ? state.mastered
-              : [...state.mastered, reactionId],
-            attempts: {
-              ...state.attempts,
-              [reactionId]: (state.attempts[reactionId] ?? 0) + 1,
-            },
-          };
-        }),
-
-      penalize: (reactionId, points) =>
+      recordSuccess: (reactionId) =>
         set((state) => ({
-          score: Math.max(0, state.score - points),
-          streak: 0,
+          mastered: state.mastered.includes(reactionId)
+            ? state.mastered
+            : [...state.mastered, reactionId],
+          attempts: {
+            ...state.attempts,
+            [reactionId]: (state.attempts[reactionId] ?? 0) + 1,
+          },
+        })),
+
+      recordAttempt: (reactionId) =>
+        set((state) => ({
           attempts: {
             ...state.attempts,
             [reactionId]: (state.attempts[reactionId] ?? 0) + 1,
@@ -114,34 +100,12 @@ export const useGameStore = create<GameStore>()(
             { id: nextId(), role: 'user' as const, text },
           ].slice(-40),
         })),
-
-      resetProgress: () =>
-        set({
-          score: 0,
-          streak: 0,
-          bestStreak: 0,
-          mastered: [],
-          attempts: {},
-          activeReactionId: null,
-          stageRun: 0,
-          messages: [
-            {
-              id: nextId(),
-              role: 'coach' as const,
-              tone: 'neutral' as const,
-              text: MODE_INTROS[get().mode],
-            },
-          ],
-        }),
     }),
     {
       name: 'reaction-lab-progress-v1',
-      version: 1,
+      version: 2,
       partialize: (state) => ({
         mode: state.mode,
-        score: state.score,
-        streak: state.streak,
-        bestStreak: state.bestStreak,
         mastered: state.mastered,
         attempts: state.attempts,
       }),

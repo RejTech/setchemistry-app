@@ -59,6 +59,11 @@ const EXPERIMENT_OVERRIDES: Record<string, Override> = {
     operationNote: '试管口略向下倾斜，防止生成的水倒流；用向下排空气法收集氨气。',
     steps: ['混合氯化铵与熟石灰并装入试管', '试管口略向下倾斜并加热', '用向下排空气法收集氨气'],
   },
+  'water-electrolysis': {
+    scene: 'electrolysis',
+    electrodeProducts: { cathode: ['H2'], anode: ['O2'] },
+    steps: ['在电解装置中加入水并连接电极', '接通直流电源', '负极收集氢气，正极收集氧气'],
+  },
   'h2o2-decomp': {
     scene: 'gasGenerator',
     collectGas: true,
@@ -240,7 +245,7 @@ function inferScene(reaction: Reaction): ExperimentSceneKind {
   const heated = condition === '加热' || condition === '高温';
   const catalyzed = reaction.conditions.includes('催化剂');
 
-  if (condition === '通电') return hasLiquid ? 'electrolysis' : 'gasReaction';
+  if (condition === '通电') return allGas ? 'gasReaction' : 'electrolysis';
   if (condition === '点燃') return 'combustion';
   if (condition === '光照') return 'photoReaction';
   if (allGas && catalyzed) return 'gasOverSolid';
@@ -327,6 +332,7 @@ export function getExperimentProfile(reaction: Reaction): ExperimentProfile {
     tilted: override.tilted,
     thermometer: override.thermometer,
     deposit: override.deposit,
+    electrodeProducts: override.electrodeProducts,
     flame: override.flame ?? FLAME_COLORS[reaction.id],
     operationNote: override.operationNote,
   };

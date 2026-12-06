@@ -321,10 +321,6 @@ export function reactionSubstanceNames(reaction: Reaction): {
   };
 }
 
-export function formatPoints(value: number): string {
-  return value.toLocaleString('zh-CN');
-}
-
 export function difficultyLabel(level: 1 | 2 | 3): string {
   return ['', '基础', '进阶', '挑战'][level] ?? '基础';
 }

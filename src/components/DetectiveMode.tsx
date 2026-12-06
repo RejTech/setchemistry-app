@@ -60,14 +60,13 @@ function Slots({
 export default function DetectiveMode() {
   const mastered = useGameStore((state) => state.mastered);
   const attempts = useGameStore((state) => state.attempts);
-  const streak = useGameStore((state) => state.streak);
-  const award = useGameStore((state) => state.award);
-  const penalize = useGameStore((state) => state.penalize);
+  const recordSuccess = useGameStore((state) => state.recordSuccess);
+  const recordAttempt = useGameStore((state) => state.recordAttempt);
   const pushCoach = useGameStore((state) => state.pushCoach);
   const revealReaction = useGameStore((state) => state.revealReaction);
 
   const [round, setRound] = useState<DetectiveRound>(() =>
-    createDetectiveRound({ mastered, attempts, streak }),
+    createDetectiveRound({ mastered, attempts }),
   );
   const [roundNo, setRoundNo] = useState(1);
   const [selectedReactants, setSelectedReactants] = useState<string[]>([]);
@@ -77,7 +76,6 @@ export default function DetectiveMode() {
   const [solved, setSolved] = useState(false);
   const [tries, setTries] = useState(0);
   const [hintIndex, setHintIndex] = useState(0);
-  const [earned, setEarned] = useState(0);
 
   const reaction = round.reaction;
   const reactantLimit = reaction.reactants.length;
@@ -147,24 +145,18 @@ export default function DetectiveMode() {
     setValidation(result);
 
     if (result.all) {
-      const state = useGameStore.getState();
-      const points = Math.max(
-        30,
-        100 + reaction.difficulty * 15 + state.streak * 10 - tries * 12,
-      );
       setSolved(true);
-      setEarned(points);
-      award(reaction.id, points);
+      recordSuccess(reaction.id);
       revealReaction(reaction);
       pushCoach(
-        `方程式还原成功！${reaction.name}，现象是：${reaction.phenomena} 本次获得 ${points} 分。`,
+        `方程式还原成功！${reaction.name}，现象是：${reaction.phenomena}`,
         'good',
       );
       return;
     }
 
     setTries((value) => value + 1);
-    penalize(reaction.id, 4);
+    recordAttempt(reaction.id);
     const hints = hintsForDetective(
       reaction,
       selectedReactants,
@@ -193,7 +185,6 @@ export default function DetectiveMode() {
       excludeId: reaction.id,
       mastered: state.mastered,
       attempts: state.attempts,
-      streak: state.streak,
     });
     setRound(next);
     setSelectedReactants([]);
@@ -203,7 +194,6 @@ export default function DetectiveMode() {
     setSolved(false);
     setTries(0);
     setHintIndex(0);
-    setEarned(0);
     setRoundNo((value) => value + 1);
     revealReaction(null);
     pushCoach('新任务已生成。先读现象，再决定反应物、条件和生成物。', 'neutral');
@@ -385,7 +375,7 @@ export default function DetectiveMode() {
                   .filter(Boolean)
                   .join('、')}${tries > 0 ? ` · 已尝试 ${tries} 次` : ''}`
               : solved
-                ? `本题得分 +${earned}`
+                ? '方程式还原正确，可以进入下一题'
                 : '根据现象判断，答案以实验事实为准'}
           </div>
           <div className="flex items-center gap-2">
@@ -424,9 +414,6 @@ export default function DetectiveMode() {
           <div className="border-t border-teal-100 bg-teal-50/60 px-5 py-4">
             <div className="flex items-center gap-2 text-[11px] font-semibold text-teal-800">
               <span>✓</span> 还原成功
-              <span className="ml-auto font-equation text-[13px]">
-                +{earned} 分
-              </span>
             </div>
             <div className="mt-2 rounded-xl bg-white/80 px-3 py-2">
               <EquationView reaction={reaction} size="sm" showConditions />

@@ -62,6 +62,7 @@ export interface ExperimentProfile {
   tilted?: boolean;
   thermometer?: boolean;
   deposit?: 'mirror';
+  electrodeProducts?: { cathode: string[]; anode: string[] };
   flame?: FlamePalette;
   operationNote?: string;
 }

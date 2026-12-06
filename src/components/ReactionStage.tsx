@@ -157,33 +157,67 @@ function buildScene(reaction: Reaction): Scene {
     const count = list.length;
     const angle = (index / Math.max(count, 1)) * Math.PI * 2 + 0.6;
     const state = SUBSTANCES[formula]?.state;
+    const occurrence = visibleProducts.slice(0, index).filter((item) => item === formula).length;
+    const cathode = profile.electrodeProducts?.cathode.includes(formula) ?? false;
+    const anode = profile.electrodeProducts?.anode.includes(formula) ?? false;
     const directedGas =
       state === 'g' &&
       (sceneKind === 'gasGenerator' ||
         sceneKind === 'solidHeat' ||
         sceneKind === 'gasOverSolid');
+    const flowingProduct = sceneKind === 'gasOverSolid' && state !== 's';
+    const retainedSolid =
+      state === 's' &&
+      (sceneKind === 'solidHeat' ||
+        sceneKind === 'gasOverSolid' ||
+        sceneKind === 'gasReaction' ||
+        sceneKind === 'combustion');
+    const condensedLiquid = sceneKind === 'solidHeat' && state === 'l';
     const escapingGas = state === 'g' && sceneKind === 'gasIntoLiquid';
     const sinkingSolid =
       state === 's' &&
       reaction.effects.includes('precipitate') &&
       (sceneKind === 'solution' || sceneKind === 'gasIntoLiquid');
+
+    let x = center.x + Math.cos(angle) * (sceneKind === 'combustion' ? 0.19 : 0.22);
+    let y = center.y + Math.sin(angle) * 0.13 - (sceneKind === 'combustion' ? 0.05 : 0);
+
+    if (cathode || anode) {
+      x = cathode ? 0.345 + occurrence * 0.05 : 0.61 + occurrence * 0.05;
+      y = state === 's' ? 0.64 + occurrence * 0.045 : 0.29 + occurrence * 0.07;
+    } else if (retainedSolid) {
+      if (sceneKind === 'solidHeat') {
+        x = 0.30 + (index % 3) * 0.055;
+        y = 0.49 + occurrence * 0.035;
+      } else if (sceneKind === 'gasOverSolid') {
+        x = 0.46 + (index % 3) * 0.04;
+        y = 0.45 + (index % 2) * 0.035;
+      } else if (sceneKind === 'gasReaction') {
+        x = 0.45 + (index % 3) * 0.05;
+        y = 0.67 + occurrence * 0.03;
+      } else {
+        x = 0.47 + (index % 3) * 0.04;
+        y = 0.62 + occurrence * 0.04;
+      }
+    } else if (directedGas || flowingProduct) {
+      x = 0.78 + rand() * 0.09;
+      y = 0.27 + rand() * 0.18;
+    } else if (condensedLiquid) {
+      x = 0.58 + occurrence * 0.05;
+      y = 0.48 + rand() * 0.035;
+    } else if (escapingGas) {
+      x = center.x + (rand() - 0.5) * 0.18;
+      y = 0.22 + rand() * 0.12;
+    } else if (sinkingSolid) {
+      x = center.x + (rand() - 0.5) * 0.2;
+      y = 0.72 + rand() * 0.06;
+    }
+
     return {
       formula,
       color: SUBSTANCES[formula]?.color ?? '#8b999e',
-      x: directedGas
-        ? 0.78 + rand() * 0.09
-        : escapingGas
-          ? center.x + (rand() - 0.5) * 0.18
-          : sinkingSolid
-            ? center.x + (rand() - 0.5) * 0.2
-            : center.x + Math.cos(angle) * (sceneKind === 'combustion' ? 0.19 : 0.22),
-      y: directedGas
-        ? 0.27 + rand() * 0.18
-        : escapingGas
-          ? 0.22 + rand() * 0.12
-          : sinkingSolid
-            ? 0.72 + rand() * 0.06
-            : center.y + Math.sin(angle) * 0.13 - (sceneKind === 'combustion' ? 0.05 : 0),
+      x,
+      y,
       tx: 0,
       ty: 0,
       phase: rand() * Math.PI * 2,
@@ -191,10 +225,30 @@ function buildScene(reaction: Reaction): Scene {
     };
   });
 
+  const gasElectrodes: number[] = [];
+  if (
+    profile.electrodeProducts?.cathode.some(
+      (formula) => SUBSTANCES[formula]?.state === 'g',
+    )
+  ) {
+    gasElectrodes.push(0.385);
+  }
+  if (
+    profile.electrodeProducts?.anode.some(
+      (formula) => SUBSTANCES[formula]?.state === 'g',
+    )
+  ) {
+    gasElectrodes.push(0.615);
+  }
+  if (sceneKind === 'electrolysis' && gasElectrodes.length === 0) {
+    gasElectrodes.push(0.385, 0.615);
+  }
+
   const bubbles: BubbleSeed[] = Array.from({ length: 26 }, () => {
-    const electrode = sceneKind === 'electrolysis' && rand() > 0.5;
+    const electrode = sceneKind === 'electrolysis';
+    const electrodeX = gasElectrodes[Math.floor(rand() * gasElectrodes.length)] ?? 0.5;
     return {
-      x: electrode ? (rand() > 0.5 ? 0.385 : 0.615) + (rand() - 0.5) * 0.05 : 0.28 + rand() * 0.44,
+      x: electrode ? electrodeX + (rand() - 0.5) * 0.05 : 0.28 + rand() * 0.44,
       r: 1.6 + rand() * 3.4,
       speed: 0.1 + rand() * 0.1,
       delay: rand() * 0.9,
@@ -380,8 +434,8 @@ function drawBeakerBase(
   if (scene?.profile.scene === 'electrolysis' && reaction) {
     const electrodeTop = h * 0.2;
     const electrodeBottom = h * 0.64;
-    for (const offset of [-0.2, 0.2]) {
-      const x = cx + bw * offset;
+    const electrodeXs = [w * 0.385, w * 0.615];
+    for (const x of electrodeXs) {
       ctx.save();
       ctx.strokeStyle = 'rgba(31,35,32,0.55)';
       ctx.lineWidth = 6;
@@ -409,16 +463,14 @@ function drawBeakerBase(
     ctx.font = '600 11px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('+   −', cx, batteryY + 0.5);
+    ctx.fillText('−   +', cx, batteryY + 0.5);
     ctx.strokeStyle = 'rgba(31,35,32,0.18)';
-    ctx.beginPath();
-    ctx.moveTo(cx - 16, batteryY + 9);
-    ctx.lineTo(cx - 16, h * 0.16);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx + 16, batteryY + 9);
-    ctx.lineTo(cx + 16, h * 0.16);
-    ctx.stroke();
+    for (const x of electrodeXs) {
+      ctx.beginPath();
+      ctx.moveTo(x, batteryY + 9);
+      ctx.lineTo(x, electrodeTop);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 }
@@ -701,7 +753,10 @@ function drawScene(
     now,
   );
   if (!special) {
-    if (scene.profile.scene === 'solution' && scene.profile.heat !== 'none') {
+    if (
+      (scene.profile.scene === 'solution' || scene.profile.scene === 'electrolysis') &&
+      scene.profile.heat !== 'none'
+    ) {
       drawBurner(ctx, w * 0.5, h * 0.90, t, now, scene.profile.heat);
     }
     drawBeakerBase(ctx, w, h, reaction, t, scene, now);

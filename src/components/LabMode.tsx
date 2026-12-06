@@ -21,7 +21,7 @@ const PRIMARY = CONDITION_OPTIONS.filter((item) => item !== '催化剂');
 const FILTERS: Filter[] = ['全部', ...CATEGORY_ORDER];
 
 export default function LabMode() {
-  const award = useGameStore((state) => state.award);
+  const recordSuccess = useGameStore((state) => state.recordSuccess);
   const pushCoach = useGameStore((state) => state.pushCoach);
   const revealReaction = useGameStore((state) => state.revealReaction);
   const mastered = useGameStore((state) => state.mastered);
@@ -31,7 +31,6 @@ export default function LabMode() {
   const [catalyst, setCatalyst] = useState(false);
   const [filter, setFilter] = useState<Filter>('全部');
   const [result, setResult] = useState<MatchResult | null>(null);
-  const [earned, setEarned] = useState(0);
 
   const conditions = useMemo<ConditionKey[]>(
     () => (catalyst ? [primary, '催化剂'] : [primary]),
@@ -70,7 +69,6 @@ export default function LabMode() {
     setPrimary('常温');
     setCatalyst(false);
     setResult(null);
-    setEarned(0);
   };
 
   const start = () => {
@@ -81,15 +79,10 @@ export default function LabMode() {
     const match = matchReaction(selected, conditions);
     setResult(match);
     if (match.status === 'match' && match.reaction) {
-      const points = Math.max(
-        40,
-        80 + match.reaction.difficulty * 10 + useGameStore.getState().streak * 5,
-      );
-      setEarned(points);
-      award(match.reaction.id, points);
+      recordSuccess(match.reaction.id);
       revealReaction(match.reaction);
       pushCoach(
-        `匹配成功：${match.reaction.name}。${match.reaction.phenomena} 获得 ${points} 分。`,
+        `匹配成功：${match.reaction.name}。${match.reaction.phenomena}`,
         'good',
       );
     } else {
@@ -104,7 +97,6 @@ export default function LabMode() {
     setPrimary('常温');
     setCatalyst(false);
     setResult(null);
-    setEarned(0);
   };
 
   return (
@@ -123,7 +115,7 @@ export default function LabMode() {
           <div className="flex items-center gap-2">
             <span className="tag">反应库 {REACTIONS.length} 条</span>
             <span className="tag border-teal-200 bg-teal-50 text-teal-700">
-              已解锁 {mastered.length}
+              已学习 {mastered.length}
             </span>
           </div>
         </div>
@@ -269,7 +261,6 @@ export default function LabMode() {
             <div className="border-t border-teal-100 bg-teal-50/60 px-5 py-4">
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-teal-800">
                 <span>✓ 匹配成功 · {result.reaction.name}</span>
-                <span className="ml-auto font-equation">+{earned} 分</span>
               </div>
               <div className="mt-3 rounded-xl bg-white px-3 py-3">
                 <EquationView reaction={result.reaction} size="sm" showConditions />
@@ -324,9 +315,9 @@ export default function LabMode() {
       <section className="card animate-rise px-5 py-4" style={{ animationDelay: '120ms' }}>
         <div className="flex items-center justify-between">
           <div>
-            <div className="eyebrow">已解锁反应</div>
+            <div className="eyebrow">学习覆盖</div>
             <div className="text-[12px] font-medium text-ink">
-              每成功匹配一次，就会记录到知识覆盖中
+              成功匹配的反应会记录到知识覆盖中
             </div>
           </div>
           <span className="font-equation text-xl text-teal-700">
@@ -354,7 +345,7 @@ export default function LabMode() {
           </div>
         ) : (
           <p className="mt-2 text-[10px] text-muted">
-            还没有解锁记录。试着从「锌 + 稀硫酸 + 常温」或「铁 + 硫酸铜 + 常温」开始。
+            还没有学习记录。试着从「锌 + 稀硫酸 + 常温」或「铁 + 硫酸铜 + 常温」开始。
           </p>
         )}
       </section>

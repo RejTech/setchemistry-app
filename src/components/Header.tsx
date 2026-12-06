@@ -1,5 +1,3 @@
-import { REACTIONS } from '../data/reactions';
-import { formatPoints } from '../lib/chem';
 import { cn } from '../lib/cn';
 import { useGameStore } from '../store/gameStore';
 
@@ -34,106 +32,47 @@ const modes = [
 export default function Header() {
   const mode = useGameStore((state) => state.mode);
   const setMode = useGameStore((state) => state.setMode);
-  const score = useGameStore((state) => state.score);
-  const streak = useGameStore((state) => state.streak);
-  const mastered = useGameStore((state) => state.mastered);
-  const resetProgress = useGameStore((state) => state.resetProgress);
-
-  const handleReset = () => {
-    if (window.confirm('确定要清空积分、连击与已掌握记录吗？')) {
-      resetProgress();
-    }
-  };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-paper/95">
-      <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3.5 lg:px-8">
-        <div className="flex items-center gap-3">
+    <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 shadow-[0_-10px_30px_-24px_rgba(31,35,32,0.65)] backdrop-blur">
+      <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-3 px-4 py-3 lg:px-8">
+        <div className="flex shrink-0 items-center gap-2.5">
           <FlaskMark />
-          <div className="leading-tight">
+          <div className="hidden leading-tight sm:block">
             <div className="flex items-center gap-2">
-              <h1 className="text-[17px] font-semibold tracking-tight text-ink">
-                反应实验室
-              </h1>
+              <h1 className="text-[15px] font-semibold tracking-tight text-ink">反应实验室</h1>
               <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[9px] font-semibold tracking-[0.12em] text-teal-700">
                 AI
               </span>
             </div>
-            <p className="mt-0.5 text-[9px] font-medium uppercase tracking-[0.2em] text-muted">
+            <p className="mt-0.5 text-[8px] font-medium uppercase tracking-[0.18em] text-muted">
               Reaction Lab · Chemistry
             </p>
           </div>
         </div>
 
-        <nav
-          className="order-3 flex w-full rounded-full border border-line bg-white p-1 sm:order-none sm:ml-2 sm:w-auto"
-          aria-label="模式切换"
-        >
-          {modes.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setMode(item.key)}
-              aria-pressed={mode === item.key}
-              className={cn(
-                'flex-1 rounded-full px-4 py-2 text-xs font-medium transition sm:flex-none sm:px-5',
-                mode === item.key
-                  ? 'bg-ink text-paper shadow-sm'
-                  : 'text-muted hover:text-ink',
-              )}
-            >
-              <span className="sm:hidden">{item.short}</span>
-              <span className="hidden sm:inline">{item.label}</span>
-            </button>
-          ))}
-        </nav>
-
-        <div className="ml-auto flex items-center gap-2">
-          <div className="flex items-center gap-4 rounded-full border border-line bg-white px-4 py-1.5">
-            <div className="leading-none">
-              <div className="text-[9px] font-medium uppercase tracking-[0.16em] text-muted">
-                积分
-              </div>
-              <div className="mt-1 font-equation text-base tabular-nums text-ink">
-                {formatPoints(score)}
-              </div>
-            </div>
-            <span className="h-6 w-px bg-line" />
-            <div className="leading-none">
-              <div className="text-[9px] font-medium uppercase tracking-[0.16em] text-muted">
-                连击
-              </div>
-              <div
+        <nav className="flex min-w-0 flex-1 justify-end" aria-label="模式切换">
+          <div className="flex w-full max-w-md rounded-full border border-line bg-white p-1">
+            {modes.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setMode(item.key)}
+                aria-pressed={mode === item.key}
                 className={cn(
-                  'mt-1 font-equation text-base tabular-nums',
-                  streak > 0 ? 'text-flame-600' : 'text-ink',
+                  'min-w-0 flex-1 rounded-full px-3 py-2 text-xs font-medium transition sm:px-5',
+                  mode === item.key
+                    ? 'bg-ink text-paper shadow-sm'
+                    : 'text-muted hover:text-ink',
                 )}
               >
-                {streak}×
-              </div>
-            </div>
-            <span className="hidden h-6 w-px bg-line md:block" />
-            <div className="hidden leading-none md:block">
-              <div className="text-[9px] font-medium uppercase tracking-[0.16em] text-muted">
-                已掌握
-              </div>
-              <div className="mt-1 font-equation text-base tabular-nums text-ink">
-                {mastered.length}
-                <span className="text-xs text-muted">/{REACTIONS.length}</span>
-              </div>
-            </div>
+                <span className="sm:hidden">{item.short}</span>
+                <span className="hidden sm:inline">{item.label}</span>
+              </button>
+            ))}
           </div>
-
-          <button
-            type="button"
-            onClick={handleReset}
-            className="btn-ghost hidden lg:inline-flex"
-            title="清空学习记录"
-          >
-            重置
-          </button>
-        </div>
+        </nav>
       </div>
-    </header>
+    </footer>
   );
 }

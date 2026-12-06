@@ -24,7 +24,6 @@ interface PickOptions {
   excludeId?: string;
   mastered?: string[];
   attempts?: Record<string, number>;
-  streak?: number;
 }
 
 function weightedPick<T>(items: T[], weightOf: (item: T) => number): T {
@@ -38,14 +37,13 @@ function weightedPick<T>(items: T[], weightOf: (item: T) => number): T {
   return items[items.length - 1];
 }
 
-/** 根据掌握度与连击，自适应挑选下一题。 */
+/** 根据学习覆盖与作答次数，自适应挑选下一题。 */
 export function pickReaction({
   excludeId,
   mastered = [],
   attempts = {},
-  streak = 0,
 }: PickOptions): Reaction {
-  const targetDifficulty = streak >= 5 ? 3 : streak >= 2 ? 2 : 1;
+  const targetDifficulty = mastered.length >= 8 ? 3 : mastered.length >= 3 ? 2 : 1;
   const pool = REACTIONS.filter((reaction) => reaction.id !== excludeId);
   const picked = weightedPick(pool, (reaction) => {
     const tries = attempts[reaction.id] ?? 0;
