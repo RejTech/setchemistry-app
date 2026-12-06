@@ -1,27 +1,7 @@
 import { cn } from '../lib/cn';
 import { useGameStore } from '../store/gameStore';
 
-function FlaskMark() {
-  return (
-    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-ink shadow-[0_6px_16px_-8px_rgba(31,35,32,0.6)]">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path
-          d="M9.2 3h5.6M10.5 3v6.2L5.6 18a2.3 2.3 0 0 0 2 3.4h8.8a2.3 2.3 0 0 0 2-3.4l-4.9-8.8V3"
-          stroke="#fbfaf7"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M8.1 15.2h7.8l2.1 3.8a1.2 1.2 0 0 1-1 1.8H7a1.2 1.2 0 0 1-1-1.8l2.1-3.8Z"
-          fill="#42a996"
-        />
-        <circle cx="10.4" cy="17.6" r="0.9" fill="#d6efe8" />
-        <circle cx="13.6" cy="18.6" r="0.65" fill="#d6efe8" />
-      </svg>
-    </div>
-  );
-}
+const setLogoUrl = new URL('../../SETLogo.svg', import.meta.url).href;
 
 const modes = [
   { key: 'detective' as const, label: '方程式侦探', short: '侦探' },
@@ -37,17 +17,23 @@ export default function Header() {
     <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 shadow-[0_-10px_30px_-24px_rgba(31,35,32,0.65)] backdrop-blur">
       <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-3 px-4 py-3 lg:px-8">
         <div className="flex shrink-0 items-center gap-2.5">
-          <FlaskMark />
+          <div className="grid h-11 w-9 place-items-center overflow-hidden rounded-xl border border-line bg-white">
+            <img
+              src={setLogoUrl}
+              alt="SET 迅教科技"
+              className="h-10 w-8 object-contain p-0.5 text-ink"
+            />
+          </div>
           <div className="hidden leading-tight sm:block">
-            <div className="flex items-center gap-2">
+            <div className="text-[8px] font-semibold uppercase tracking-[0.16em] text-teal-700">
+              SET · 迅教科技
+            </div>
+            <div className="mt-0.5 flex items-center gap-2">
               <h1 className="text-[15px] font-semibold tracking-tight text-ink">反应实验室</h1>
               <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[9px] font-semibold tracking-[0.12em] text-teal-700">
                 AI
               </span>
             </div>
-            <p className="mt-0.5 text-[8px] font-medium uppercase tracking-[0.18em] text-muted">
-              Reaction Lab · Chemistry
-            </p>
           </div>
         </div>
 

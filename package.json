@@ -1,6 +1,7 @@
 {
   "name": "setchemistry-reaction-lab",
   "private": true,
+  "license": "GPL-3.0-only",
   "version": "1.0.0",
   "type": "module",
   "description": "AI 互动化学教学游戏 · 反应实验室",

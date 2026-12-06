@@ -220,7 +220,7 @@ export default function DetectiveMode() {
               根据现象，还原化学方程式
             </h2>
             <p className="mt-1 text-[11px] text-muted">
-              找出反应物、生成物与反应条件。答错会扣分，但不会揭晓答案。
+              找出反应物、生成物与反应条件。答错后可根据提示继续修正。
             </p>
           </div>
           <span className="tag border-teal-200 bg-teal-50 text-teal-700">
