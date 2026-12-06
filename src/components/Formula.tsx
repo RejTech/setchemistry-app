@@ -1,5 +1,5 @@
 import type { Reaction, Species } from '../types';
-import { conditionText, formulaSegments } from '../lib/chem';
+import { formulaSegments, reactionConditionText } from '../lib/chem';
 import { cn } from '../lib/cn';
 
 export function Formula({
@@ -76,7 +76,7 @@ export function EquationView({
       <span className="mx-2.5 flex flex-col items-center self-center">
         {showConditions ? (
           <span className="mb-0.5 select-none whitespace-nowrap font-sans text-[9px] font-semibold tracking-[0.08em] text-teal-700">
-            {conditionText(reaction.conditions)}
+            {reactionConditionText(reaction)}
           </span>
         ) : null}
         <svg width="62" height="10" viewBox="0 0 62 10" fill="none" aria-hidden="true">

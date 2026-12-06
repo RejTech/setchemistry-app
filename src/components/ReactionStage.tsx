@@ -124,7 +124,10 @@ function getVessel(reaction: Reaction): Vessel {
   if (
     reaction.effects.includes('flame') ||
     reaction.effects.includes('spark') ||
-    reaction.effects.includes('light')
+    reaction.effects.includes('light') ||
+    (reaction.effects.includes('smoke') &&
+      !reaction.effects.includes('bubbles') &&
+      !reaction.effects.includes('precipitate'))
   ) {
     return 'dish';
   }
@@ -773,7 +776,7 @@ function drawScene(
     drawBeakerBase(ctx, w, h, reaction, t, scene, now);
   }
 
-  if (scene.vessel === 'dish') {
+  if (reaction.effects.includes('smoke')) {
     drawSmoke(ctx, w, h, t, scene, reaction.palette.accent, now);
   }
 
@@ -937,7 +940,7 @@ export default function ReactionStage() {
 
       <div
         ref={containerRef}
-        className="relative aspect-[4/3] w-full overflow-hidden bg-[#f7f5f0]"
+        className="relative aspect-[4/3] max-h-[430px] w-full overflow-hidden bg-[#f7f5f0]"
       >
         <canvas ref={canvasRef} className="block h-full w-full" />
 

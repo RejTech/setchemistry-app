@@ -1,4 +1,5 @@
 import type { Reaction, ReactionPalette, Species } from '../types';
+import { EXTRA_REACTIONS } from './extra-reactions';
 
 const s = (formula: string, coefficient = 1): Species => ({ formula, coefficient });
 
@@ -8,7 +9,7 @@ const p = (start: string, end: string, accent: string): ReactionPalette => ({
   accent,
 });
 
-export const REACTIONS: Reaction[] = [
+const BASE_REACTIONS: Reaction[] = [
   {
     id: 'h2-o2',
     name: '氢气在氧气中燃烧',
@@ -123,7 +124,7 @@ export const REACTIONS: Reaction[] = [
     name: '过氧化氢分解',
     reactants: [s('H2O2', 2)],
     products: [s('H2O', 2), s('O2')],
-    conditions: ['催化剂'],
+    conditions: ['常温', '催化剂'],
     type: '分解反应',
     effects: ['bubbles', 'glow'],
     phenomena: '产生大量气泡，带火星的木条复燃。',
@@ -417,7 +418,7 @@ export const REACTIONS: Reaction[] = [
     name: '氧化铜与稀硫酸反应',
     reactants: [s('CuO'), s('H2SO4')],
     products: [s('CuSO4'), s('H2O')],
-    conditions: ['加热'],
+    conditions: ['常温'],
     type: '复分解反应',
     effects: ['colorChange'],
     phenomena: '黑色粉末逐渐溶解，溶液变为蓝色。',
@@ -465,5 +466,7 @@ export const REACTIONS: Reaction[] = [
     palette: p('#e8f0f7', '#ece7dd', '#3f78a0'),
   },
 ];
+
+export const REACTIONS: Reaction[] = [...BASE_REACTIONS, ...EXTRA_REACTIONS];
 
 export const REACTION_MAP = Object.fromEntries(REACTIONS.map((r) => [r.id, r]));

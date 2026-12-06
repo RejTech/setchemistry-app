@@ -28,6 +28,7 @@ function FlaskMark() {
 const modes = [
   { key: 'detective' as const, label: '方程式侦探', short: '侦探' },
   { key: 'lab' as const, label: '反应工坊', short: '工坊' },
+  { key: 'curriculum' as const, label: '教材图鉴', short: '图鉴' },
 ];
 
 export default function Header() {

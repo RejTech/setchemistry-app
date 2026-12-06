@@ -2,6 +2,7 @@ import { REACTIONS } from '../data/reactions';
 import { SUBSTANCES, SUBSTANCE_LIST } from '../data/substances';
 import type {
   ConditionKey,
+  DetectiveCheck,
   MatchResult,
   Reaction,
   Species,
@@ -21,7 +22,14 @@ const SUBSCRIPT: Record<string, string> = {
   '9': '₉',
 };
 
-export const PRIMARY_CONDITIONS: ConditionKey[] = ['常温', '点燃', '加热', '高温', '通电'];
+export const PRIMARY_CONDITIONS: ConditionKey[] = [
+  '常温',
+  '点燃',
+  '加热',
+  '高温',
+  '通电',
+  '光照',
+];
 
 export const CONDITION_OPTIONS: ConditionKey[] = [...PRIMARY_CONDITIONS, '催化剂'];
 
@@ -54,6 +62,11 @@ export const CONDITION_META: Record<
     short: '通电',
     hint: '反应需要电流驱动，例如电解水。',
   },
+  光照: {
+    label: '光照',
+    short: '光照',
+    hint: '反应需要光照引发，例如甲烷氯代、次氯酸分解。',
+  },
   催化剂: {
     label: '催化剂 MnO₂',
     short: 'MnO₂',
@@ -68,6 +81,7 @@ export const CATEGORY_ORDER: SubstanceCategory[] = [
   '碱',
   '盐',
   '有机物',
+  '其他',
 ];
 
 export function prettyFormula(formula: string): string {
@@ -114,6 +128,10 @@ export function conditionText(conditions: ConditionKey[]): string {
     .join(' · ');
 }
 
+export function reactionConditionText(reaction: Reaction): string {
+  return reaction.conditionLabel ?? conditionText(reaction.conditions);
+}
+
 export function primaryCondition(reaction: Reaction): ConditionKey {
   return reaction.conditions.find((item) => item !== '催化剂') ?? '常温';
 }
@@ -124,7 +142,7 @@ export function hasCatalyst(reaction: Reaction): boolean {
 
 export function substanceHint(formula: string): string {
   const substance = SUBSTANCES[formula];
-  return substance ? `${substance.name}（${prettyFormula(formula)}）${substance.hint}` : formula;
+  return substance ? `${substance.name}（${prettyFormula(formula)}）：${substance.hint}` : formula;
 }
 
 export function sameSet<T>(a: Iterable<T>, b: Iterable<T>): boolean {
@@ -223,13 +241,6 @@ export interface CategoryResult {
   correct: boolean;
   missing: string[];
   extra: string[];
-}
-
-export interface DetectiveCheck {
-  reactants: CategoryResult;
-  products: CategoryResult;
-  conditions: CategoryResult;
-  all: boolean;
 }
 
 function compareSets(target: string[], chosen: string[]): CategoryResult {

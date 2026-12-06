@@ -1,6 +1,7 @@
 import type { Substance } from '../types';
+import { EXTRA_SUBSTANCES } from './extra-substances';
 
-export const SUBSTANCES: Record<string, Substance> = {
+const BASE_SUBSTANCES: Record<string, Substance> = {
   H2: {
     formula: 'H2',
     name: '氢气',
@@ -377,6 +378,11 @@ export const SUBSTANCES: Record<string, Substance> = {
     color: '#c79a45',
     hint: '黄色溶液，氧化铁溶于盐酸后生成',
   },
+};
+
+export const SUBSTANCES: Record<string, Substance> = {
+  ...BASE_SUBSTANCES,
+  ...EXTRA_SUBSTANCES,
 };
 
 export const SUBSTANCE_LIST = Object.values(SUBSTANCES);

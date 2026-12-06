@@ -13,6 +13,7 @@ import {
   equationText,
   pickDistractors,
   primaryCondition,
+  reactionConditionText,
   reactionSubstanceNames,
   shuffle,
   speciesText,
@@ -214,16 +215,20 @@ const TYPE_REASON: Record<ReactionType, string> = {
   复分解反应: '两种化合物互相交换成分，生成另外两种化合物。',
   氧化还原反应: '反应中存在元素化合价的升降，本质是电子转移。',
   中和反应: '酸与碱作用生成盐和水，属于复分解反应。',
+  取代反应: '有机物分子中的某些原子或原子团被其他原子或原子团替代。',
+  加成反应: '有机物分子中的不饱和键断裂，原子或原子团直接加到相邻碳原子上。',
+  消去反应: '有机物分子脱去小分子，生成含双键或三键的不饱和化合物。',
+  氧化反应: '有机物被氧化，常见为加氧或去氢，如醇氧化为醛、醛氧化为酸。',
+  还原反应: '有机物被还原，常见为加氢，如醛或酮加氢生成醇。',
+  酯化反应: '酸与醇反应生成酯和水，通常需要浓硫酸催化并加热。',
+  水解反应: '有机物与水作用发生分解，如酯、糖类、蛋白质的水解。',
+  加聚反应: '含不饱和键的单体相互加成，生成高分子化合物。',
+  缩聚反应: '单体之间脱去小分子并生成高分子化合物。',
+  其他: '属于教材中的其他反应类型。',
 };
 
 function reactantList(reaction: Reaction): string {
   return reaction.reactants
-    .map((item) => `${speciesText(item)}（${SUBSTANCES[item.formula]?.name ?? ''}）`)
-    .join('、');
-}
-
-function productList(reaction: Reaction): string {
-  return reaction.products
     .map((item) => `${speciesText(item)}（${SUBSTANCES[item.formula]?.name ?? ''}）`)
     .join('、');
 }
@@ -241,9 +246,7 @@ export function answerQuestion(reaction: Reaction | null, question: string): str
     const catalyst = reaction.conditions.includes('催化剂')
       ? '此外还需要加入二氧化锰作催化剂。'
       : '';
-    return `${reaction.name}的反应条件是「${reaction.conditions
-      .map((item) => (item === '催化剂' ? '催化剂 MnO₂' : item))
-      .join(' + ')}」。${conditionHint}${catalyst}${
+    return `${reaction.name}的反应条件是「${reactionConditionText(reaction)}」。${conditionHint}${catalyst}${
       reaction.note ? ` 实验提醒：${reaction.note}` : ''
     }`;
   }
@@ -270,9 +273,7 @@ export function answerQuestion(reaction: Reaction | null, question: string): str
     return `${reaction.name}属于${reaction.type}。${TYPE_REASON[reaction.type]}`;
   }
   if (/方程式|怎么写/.test(q)) {
-    return `完整方程式：${equationText(reaction)}，条件是「${reaction.conditions
-      .map((item) => (item === '催化剂' ? '催化剂 MnO₂' : item))
-      .join(' + ')}」。`;
+    return `完整方程式：${equationText(reaction)}，条件是「${reactionConditionText(reaction)}」。`;
   }
   if (/安全|注意|危险/.test(q)) {
     return reaction.note

@@ -1,8 +1,8 @@
 export type PhysicalState = 's' | 'l' | 'g' | 'aq';
 
-export type SubstanceCategory = '单质' | '氧化物' | '酸' | '碱' | '盐' | '有机物';
+export type SubstanceCategory = '单质' | '氧化物' | '酸' | '碱' | '盐' | '有机物' | '其他';
 
-export type ConditionKey = '点燃' | '加热' | '高温' | '通电' | '催化剂' | '常温';
+export type ConditionKey = '点燃' | '加热' | '高温' | '通电' | '催化剂' | '常温' | '光照';
 
 export type ReactionType =
   | '化合反应'
@@ -10,7 +10,17 @@ export type ReactionType =
   | '置换反应'
   | '复分解反应'
   | '氧化还原反应'
-  | '中和反应';
+  | '中和反应'
+  | '取代反应'
+  | '加成反应'
+  | '消去反应'
+  | '氧化反应'
+  | '还原反应'
+  | '酯化反应'
+  | '水解反应'
+  | '加聚反应'
+  | '缩聚反应'
+  | '其他';
 
 export type EffectKind =
   | 'flame'
@@ -56,6 +66,8 @@ export interface Reaction {
   difficulty: 1 | 2 | 3;
   palette: ReactionPalette;
   note?: string;
+  conditionLabel?: string;
+  topic?: string;
 }
 
 export interface CoachMessage {
@@ -80,4 +92,17 @@ export interface DetectiveRound {
   reactantOptions: string[];
   productOptions: string[];
   conditionOptions: ConditionKey[];
+}
+
+export interface CategoryResult {
+  correct: boolean;
+  missing: string[];
+  extra: string[];
+}
+
+export interface DetectiveCheck {
+  reactants: CategoryResult;
+  products: CategoryResult;
+  conditions: CategoryResult;
+  all: boolean;
 }
