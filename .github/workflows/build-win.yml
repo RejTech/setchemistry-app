@@ -52,3 +52,28 @@ jobs:
           name: reaction-lab-windows-${{ matrix.label }}
           path: release/*.exe
           if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: reaction-lab-windows-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish installers
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
+          name: ${{ github.ref_type == 'tag' && format('{0} Windows Installers', github.ref_name) || 'Latest Windows Build' }}
+          body: ${{ github.ref_type == 'tag' && format('Windows x86 and ARM64 installers for {0}.', github.ref_name) || format('Automated Windows installers built from commit {0}.', github.sha) }}
+          prerelease: ${{ github.ref_type != 'tag' }}
+          make_latest: ${{ github.ref_type == 'tag' }}
+          files: release-assets/*.exe

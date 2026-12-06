@@ -39,6 +39,7 @@
     "directories": {
       "output": "release"
     },
+    "artifactName": "${productName}-${version}-Setup-${arch}.${ext}",
     "files": [
       "dist/**/*",
       "electron/**/*"
